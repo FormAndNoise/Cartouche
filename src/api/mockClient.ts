@@ -1387,6 +1387,7 @@ export class MockBackendClient implements BackendClient {
                 save_image_nodes: [],
               },
               error: null,
+              proxy_url: cleanHost,
             };
           }
         } catch {
@@ -1430,6 +1431,7 @@ export class MockBackendClient implements BackendClient {
           checkpoint_node: "1",
         },
         error: null,
+        proxy_url: cleanHost,
       };
     });
   }

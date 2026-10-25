@@ -906,6 +906,20 @@ export function ComfyStudioModal({
                     ? `● Connected (${host})`
                     : `○ Offline (${host})`}
                 </span>
+                {serverInfo?.proxy_url && (
+                  <span
+                    className="badge"
+                    style={{
+                      backgroundColor: "rgba(63, 110, 140, 0.15)",
+                      color: "var(--accent-strong, #6fa0be)",
+                      borderColor: "var(--accent, #3f6e8c)",
+                      fontSize: "0.75rem",
+                    }}
+                    title={`Cartouche loopback reverse proxy active on ${serverInfo.proxy_url} to eliminate cross-site 403 restrictions`}
+                  >
+                    ⚡ Embedded Proxy
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -966,7 +980,7 @@ export function ComfyStudioModal({
               {serverInfo?.online ? (
                 <iframe
                   key={canvasKey}
-                  src={host}
+                  src={serverInfo?.proxy_url || host}
                   title="ComfyUI Interactive Canvas"
                   allow="clipboard-read; clipboard-write"
                   data-testid="comfy-canvas-iframe"

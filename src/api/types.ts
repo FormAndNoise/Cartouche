@@ -89,6 +89,7 @@ export interface ComfyServerInfo {
   schedulers: string[];
   active_workflow: DetectedWorkflowNodes;
   error?: string | null;
+  proxy_url?: string | null;
 }
 
 export interface ComfyWorkMetadata {

@@ -2,8 +2,10 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::path::Path;
+use std::sync::Mutex;
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::db::{open, read_socket};
@@ -70,6 +72,8 @@ pub struct ComfyServerInfo {
     pub schedulers: Vec<String>,
     pub active_workflow: DetectedWorkflowNodes,
     pub error: Option<String>,
+    #[serde(default)]
+    pub proxy_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -750,6 +754,253 @@ fn http_post_json(
 }
 
 // ============================================================================
+// 2b. Native Loopback Reverse Proxy for Embedded ComfyUI Canvas (Bypasses CSRF 403)
+// ============================================================================
+
+static ACTIVE_PROXY: Mutex<Option<(String, u16, String)>> = Mutex::new(None);
+
+pub fn ensure_comfy_proxy_running(target_host: &str, target_port: u16) -> Option<String> {
+    let mut lock = ACTIVE_PROXY.lock().ok()?;
+    if let Some((curr_host, curr_port, curr_proxy_url)) = lock.as_ref() {
+        if curr_host == target_host && *curr_port == target_port {
+            return Some(curr_proxy_url.clone());
+        }
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").ok()?;
+    let proxy_port = listener.local_addr().ok()?.port();
+    let proxy_url = format!("http://127.0.0.1:{}", proxy_port);
+
+    let th = target_host.to_string();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            match stream {
+                Ok(client) => {
+                    let th_conn = th.clone();
+                    thread::spawn(move || {
+                        let _ = handle_proxy_client(client, &th_conn, target_port);
+                    });
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    *lock = Some((target_host.to_string(), target_port, proxy_url.clone()));
+    Some(proxy_url)
+}
+
+fn handle_proxy_client(mut client: TcpStream, target_host: &str, target_port: u16) -> Result<(), AppError> {
+    let _ = client.set_read_timeout(Some(Duration::from_secs(300)));
+    let _ = client.set_write_timeout(Some(Duration::from_secs(300)));
+
+    let mut buf = Vec::with_capacity(4096);
+    let header_end_idx: usize;
+    let mut chunk = [0u8; 1024];
+
+    loop {
+        let n = client.read(&mut chunk).map_err(|e| AppError::Internal(e.to_string()))?;
+        if n == 0 {
+            return Ok(());
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            header_end_idx = pos;
+            break;
+        }
+        if buf.len() > 65536 {
+            return Err(AppError::Internal("Request header exceeds 64KB".to_string()));
+        }
+    }
+
+    let header_bytes = &buf[..header_end_idx];
+    let trailing_body = &buf[header_end_idx + 4..];
+
+    let header_str = String::from_utf8_lossy(header_bytes);
+    let mut lines = header_str.lines();
+    let req_line = match lines.next() {
+        Some(l) => l,
+        None => return Ok(()),
+    };
+
+    let is_websocket = header_str.to_ascii_lowercase().contains("upgrade: websocket");
+    let mut content_length: usize = 0;
+    let mut headers = Vec::new();
+
+    for line in lines {
+        let line_trimmed = line.trim();
+        if line_trimmed.is_empty() {
+            continue;
+        }
+        let Some((key, val)) = line_trimmed.split_once(':') else {
+            continue;
+        };
+        let key_lower = key.trim().to_ascii_lowercase();
+        let val_trimmed = val.trim();
+
+        if key_lower == "content-length" {
+            content_length = val_trimmed.parse::<usize>().unwrap_or(0);
+        }
+
+        // Filter forbidden / cross-site headers
+        if key_lower.starts_with("sec-fetch-") || key_lower == "host" || key_lower == "origin" {
+            continue;
+        }
+        if key_lower == "connection" && !is_websocket {
+            continue; // Inject Connection: close for standard HTTP
+        }
+
+        headers.push((key.trim().to_string(), val_trimmed.to_string()));
+    }
+
+    let target_addr = format!("{}:{}", target_host, target_port);
+    let mut target = TcpStream::connect(&target_addr).map_err(|e| AppError::Internal(e.to_string()))?;
+    let _ = target.set_read_timeout(Some(Duration::from_secs(300)));
+    let _ = target.set_write_timeout(Some(Duration::from_secs(300)));
+
+    if is_websocket {
+        let mut out = format!("{}\r\n", req_line);
+        out.push_str(&format!("Host: {}:{}\r\n", target_host, target_port));
+        out.push_str(&format!("Origin: http://{}:{}\r\n", target_host, target_port));
+        for (k, v) in headers {
+            out.push_str(&format!("{}: {}\r\n", k, v));
+        }
+        out.push_str("\r\n");
+
+        target.write_all(out.as_bytes()).map_err(|e| AppError::Internal(e.to_string()))?;
+        if !trailing_body.is_empty() {
+            target.write_all(trailing_body).map_err(|e| AppError::Internal(e.to_string()))?;
+        }
+        let _ = target.flush();
+
+        let mut client_read = client.try_clone().map_err(|e| AppError::Internal(e.to_string()))?;
+        let mut target_write = target.try_clone().map_err(|e| AppError::Internal(e.to_string()))?;
+        let t1 = thread::spawn(move || {
+            let mut b = [0u8; 8192];
+            while let Ok(n) = client_read.read(&mut b) {
+                if n == 0 || target_write.write_all(&b[..n]).is_err() {
+                    break;
+                }
+            }
+            let _ = target_write.shutdown(std::net::Shutdown::Both);
+        });
+
+        let mut b = [0u8; 8192];
+        while let Ok(n) = target.read(&mut b) {
+            if n == 0 || client.write_all(&b[..n]).is_err() {
+                break;
+            }
+        }
+        let _ = client.shutdown(std::net::Shutdown::Both);
+        let _ = t1.join();
+        return Ok(());
+    }
+
+    // Standard HTTP request
+    let mut out = format!("{}\r\n", req_line);
+    out.push_str(&format!("Host: {}:{}\r\n", target_host, target_port));
+    out.push_str(&format!("Origin: http://{}:{}\r\n", target_host, target_port));
+    out.push_str("Connection: close\r\n");
+    for (k, v) in headers {
+        out.push_str(&format!("{}: {}\r\n", k, v));
+    }
+    out.push_str("\r\n");
+
+    target.write_all(out.as_bytes()).map_err(|e| AppError::Internal(e.to_string()))?;
+    let body_written = trailing_body.len();
+    if !trailing_body.is_empty() {
+        target.write_all(trailing_body).map_err(|e| AppError::Internal(e.to_string()))?;
+    }
+    if body_written < content_length {
+        let mut remain = content_length - body_written;
+        let mut body_buf = [0u8; 8192];
+        while remain > 0 {
+            let to_read = remain.min(body_buf.len());
+            let n = client.read(&mut body_buf[..to_read]).map_err(|e| AppError::Internal(e.to_string()))?;
+            if n == 0 {
+                break;
+            }
+            target.write_all(&body_buf[..n]).map_err(|e| AppError::Internal(e.to_string()))?;
+            remain -= n;
+        }
+    }
+    let _ = target.flush();
+
+    // Read response from target
+    let mut resp_buf = Vec::with_capacity(4096);
+    let mut resp_header_end = None;
+    loop {
+        let n = target.read(&mut chunk).map_err(|e| AppError::Internal(e.to_string()))?;
+        if n == 0 {
+            break;
+        }
+        resp_buf.extend_from_slice(&chunk[..n]);
+        if let Some(pos) = resp_buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            resp_header_end = Some(pos);
+            break;
+        }
+        if resp_buf.len() > 65536 {
+            break;
+        }
+    }
+
+    let Some(r_end) = resp_header_end else {
+        client.write_all(&resp_buf).map_err(|e| AppError::Internal(e.to_string()))?;
+        let mut b = [0u8; 8192];
+        while let Ok(n) = target.read(&mut b) {
+            if n == 0 || client.write_all(&b[..n]).is_err() {
+                break;
+            }
+        }
+        return Ok(());
+    };
+
+    let r_header_str = String::from_utf8_lossy(&resp_buf[..r_end]);
+    let mut r_lines = r_header_str.lines();
+    let status_line = match r_lines.next() {
+        Some(s) => s,
+        None => return Ok(()),
+    };
+
+    let mut out_resp = format!("{}\r\n", status_line);
+    out_resp.push_str("Access-Control-Allow-Origin: *\r\n");
+    out_resp.push_str("Connection: close\r\n");
+
+    for line in r_lines {
+        let line_trimmed = line.trim();
+        if line_trimmed.is_empty() {
+            continue;
+        }
+        let Some((key, val)) = line_trimmed.split_once(':') else {
+            continue;
+        };
+        let key_lower = key.trim().to_ascii_lowercase();
+
+        if key_lower == "content-security-policy" || key_lower == "x-frame-options" || key_lower == "connection" {
+            continue;
+        }
+        out_resp.push_str(&format!("{}: {}\r\n", key.trim(), val.trim()));
+    }
+    out_resp.push_str("\r\n");
+
+    client.write_all(out_resp.as_bytes()).map_err(|e| AppError::Internal(e.to_string()))?;
+    let r_trailing = &resp_buf[r_end + 4..];
+    if !r_trailing.is_empty() {
+        client.write_all(r_trailing).map_err(|e| AppError::Internal(e.to_string()))?;
+    }
+
+    let mut b = [0u8; 8192];
+    while let Ok(n) = target.read(&mut b) {
+        if n == 0 || client.write_all(&b[..n]).is_err() {
+            break;
+        }
+    }
+    let _ = client.flush();
+
+    Ok(())
+}
+
+// ============================================================================
 // 3. Workflow Builder & Active Graph Injector
 // ============================================================================
 
@@ -1143,6 +1394,10 @@ pub fn comfy_get_server_info_service(host: Option<&str>) -> ComfyServerInfo {
                 .map(|wf| detect_workflow_nodes(&wf))
                 .unwrap_or_default();
 
+            let (target_h, target_p, _) = parse_http_url(&host_url, "")
+                .unwrap_or_else(|_| ("127.0.0.1".to_string(), 8188, "".to_string()));
+            let proxy_url = ensure_comfy_proxy_running(&target_h, target_p);
+
             ComfyServerInfo {
                 host: host_url,
                 online: true,
@@ -1151,6 +1406,7 @@ pub fn comfy_get_server_info_service(host: Option<&str>) -> ComfyServerInfo {
                 schedulers,
                 active_workflow,
                 error: None,
+                proxy_url,
             }
         }
         Err(e) => ComfyServerInfo {
@@ -1161,6 +1417,7 @@ pub fn comfy_get_server_info_service(host: Option<&str>) -> ComfyServerInfo {
             schedulers: default_schedulers,
             active_workflow: DetectedWorkflowNodes::default(),
             error: Some(e.to_string()),
+            proxy_url: None,
         },
     }
 }

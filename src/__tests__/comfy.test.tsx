@@ -169,11 +169,14 @@ describe("ComfyUI bidirectional integration & generation", () => {
       expect(getByTestId("comfy-canvas-panel")).toBeInTheDocument(),
     );
 
-    // Verify toolbar controls: reload button and external browser link
+    // Verify toolbar controls: reload button, external browser link, and iframe src
     expect(getByTestId("comfy-canvas-reload-btn")).toBeInTheDocument();
     const externalLink = getByTestId("comfy-canvas-open-external-btn");
     expect(externalLink).toHaveAttribute("href", "http://localhost:8188");
     expect(externalLink).toHaveAttribute("target", "_blank");
+
+    const iframe = getByTestId("comfy-canvas-iframe");
+    expect(iframe).toHaveAttribute("src", "http://localhost:8188");
 
     // Click "Use Active Workflow as Deck Default" button
     const useWorkflowBtn = getByTestId("use-canvas-workflow-btn");
