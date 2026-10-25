@@ -35,6 +35,7 @@ function makeSocket(
       byte_size: 1024 * 100,
       sha256: `sha_${id}_${i + 1}`,
       media_kind: "image" as const,
+      mime_type: "image/png",
       preview_uri: `blob:mock_${id}_${i + 1}`,
       preview_state: "ready" as const,
       extracted_text_state: "none" as const,
