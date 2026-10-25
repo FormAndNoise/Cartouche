@@ -1316,7 +1316,7 @@ fn extract_string_list_from_object_info(
 fn get_latest_history_workflow(host: &str) -> Option<Value> {
     let history = http_get_json(host, "/history?max_items=5", 2500).ok()?;
     let obj = history.as_object()?;
-    let last_key = obj.keys().last()?;
+    let last_key = obj.keys().next_back()?;
     let entry = obj.get(last_key)?;
     entry
         .get("prompt")
@@ -1773,6 +1773,7 @@ pub fn comfy_list_history_service(
     Ok(items)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn comfy_import_from_history_service(
     root: &Path,
     socket_id: i64,
@@ -1872,6 +1873,7 @@ pub fn comfy_list_history(
     comfy_list_history_service(host.as_deref(), limit.unwrap_or(20))
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub fn comfy_import_from_history(
     project_path: String,

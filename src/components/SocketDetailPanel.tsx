@@ -24,6 +24,7 @@ import { useBoard, type AttachableFile } from "../state/context";
 import { ComfyGeneratorSection } from "./ComfyGeneratorSection";
 import type { ComfyStudioTab } from "./ComfyStudioModal";
 import { Modal } from "./Modal";
+import { CandidateComparisonModal } from "./CandidateComparisonModal";
 import { LICENSE_PRESETS } from "../lib/licensing";
 
 function DebouncedField({
@@ -107,6 +108,7 @@ export function SocketDetailPanel({
   const board = useBoard();
   const panelRef = useRef<HTMLDivElement>(null);
   const [confirmUnlock, setConfirmUnlock] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [metaDraft, setMetaDraft] = useState<SocketMetadata>(socket.metadata);
   const [loadedWorkMeta, setLoadedWorkMeta] =
@@ -524,7 +526,19 @@ export function SocketDetailPanel({
       </section>
 
       <section>
-        <h3>Works ({socket.works.length})</h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <h3 style={{ margin: 0 }}>Works ({socket.works.length})</h3>
+          {socket.works.length > 1 && (
+            <button
+              type="button"
+              className="candidate-compare-trigger-btn"
+              onClick={() => setComparisonOpen(true)}
+              title="Side-by-side comparative audition lightbox"
+            >
+              👁 Compare Candidates ({socket.works.length})
+            </button>
+          )}
+        </div>
         <div className="dropzone-row" style={{ marginBottom: 10 }}>
           <input
             ref={fileInputRef}
@@ -809,6 +823,12 @@ export function SocketDetailPanel({
             </button>
           </div>
         </Modal>
+      )}
+      {comparisonOpen && (
+        <CandidateComparisonModal
+          socket={socket}
+          onClose={() => setComparisonOpen(false)}
+        />
       )}
     </aside>
   );

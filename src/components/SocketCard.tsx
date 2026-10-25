@@ -18,6 +18,7 @@ import type { Socket, Work } from "../api/types";
 import { useBoard, type AttachableFile } from "../state/context";
 import { resolveEffectiveRights } from "../lib/licensing";
 import { getSocketPrimaryGroup, getSocketSubgroup } from "../lib/grouping";
+import { CandidateComparisonModal } from "./CandidateComparisonModal";
 
 function docGlyph(kind: Work["media_kind"]): string {
  switch (kind) {
@@ -56,12 +57,48 @@ export const SocketCard = forwardRef<HTMLDivElement, SocketCardProps>(
  const hoverTimer = useRef<number | null>(null);
  const isAttaching = board.attachingSockets.has(socket.id);
 
+ const [auditionIdx, setAuditionIdx] = useState<number | null>(null);
+ const [comparisonOpen, setComparisonOpen] = useState(false);
+
  const winner = socket.selected_work_id
  ? (socket.works.find((w) => w.id === socket.selected_work_id) ?? null)
  : null;
- const activeWork =
- winner ??
- (socket.works.length > 0 ? socket.works[socket.works.length - 1] : null);
+
+ const currentIdx =
+ auditionIdx !== null && auditionIdx >= 0 && auditionIdx < socket.works.length
+  ? auditionIdx
+  : winner
+  ? socket.works.findIndex((w) => w.id === winner.id)
+  : socket.works.length > 0
+  ? socket.works.length - 1
+  : -1;
+
+ const activeWork = currentIdx >= 0 ? socket.works[currentIdx] : null;
+
+ const handlePrevCandidate = (e: ReactMouseEvent) => {
+  e.stopPropagation();
+  if (socket.works.length <= 1) return;
+  const prev = (currentIdx - 1 + socket.works.length) % socket.works.length;
+  setAuditionIdx(prev);
+ };
+
+ const handleNextCandidate = (e: ReactMouseEvent) => {
+  e.stopPropagation();
+  if (socket.works.length <= 1) return;
+  const next = (currentIdx + 1) % socket.works.length;
+  setAuditionIdx(next);
+ };
+
+ const handleSelectPip = (e: ReactMouseEvent, idx: number) => {
+  e.stopPropagation();
+  setAuditionIdx(idx);
+ };
+
+ const handleMakeWinner = (e: ReactMouseEvent) => {
+  e.stopPropagation();
+  if (!activeWork || socket.locked) return;
+  board.selectWinner(socket.id, activeWork.id);
+ };
  const isEmpty = socket.works.length === 0;
 
  // Resolve tenant metadata & rights
@@ -314,10 +351,73 @@ export const SocketCard = forwardRef<HTMLDivElement, SocketCardProps>(
  {socket.works.length} candidate
  {socket.works.length === 1 ? "" : "s"} — pick a winner
  </span>
- )}
+  )}
+  {socket.works.length > 1 && (
+   <>
+    <button
+     type="button"
+     className="card-cycle-btn card-cycle-prev"
+     onClick={handlePrevCandidate}
+     aria-label="Previous candidate"
+     title="Audition previous candidate"
+    >
+     ‹
+    </button>
+    <button
+     type="button"
+     className="card-cycle-btn card-cycle-next"
+     onClick={handleNextCandidate}
+     aria-label="Next candidate"
+     title="Audition next candidate"
+    >
+     ›
+    </button>
+    <div className="card-candidate-pips" role="tablist" aria-label="Candidates">
+     {socket.works.map((w, idx) => {
+      const isW = w.id === socket.selected_work_id;
+      const isAct = idx === currentIdx;
+      return (
+       <button
+        key={w.id}
+        type="button"
+        role="tab"
+        className={`card-pip ${isAct ? "active" : ""} ${isW ? "winner-pip" : ""}`}
+        onClick={(e) => handleSelectPip(e, idx)}
+        title={`Candidate ${idx + 1}: ${w.title}${isW ? " (Winner)" : ""}`}
+        aria-label={`Candidate ${idx + 1}`}
+        aria-selected={isAct}
+       />
+      );
+     })}
+    </div>
+   </>
+  )}
+  {activeWork && activeWork.id !== socket.selected_work_id && !socket.locked && (
+   <button
+    type="button"
+    className="card-quick-winner-btn"
+    onClick={handleMakeWinner}
+    title="Set this auditioned image as the winner"
+   >
+    ⭐ Pick Winner
+   </button>
+  )}
  </div>
 
  <div className="card-badges">
+  {socket.works.length > 1 && (
+   <button
+    type="button"
+    className="card-compare-badge-btn"
+    onClick={(e) => {
+     e.stopPropagation();
+     setComparisonOpen(true);
+    }}
+    title="Open side-by-side comparative audition lightbox"
+   >
+    👁 Compare ({socket.works.length})
+   </button>
+  )}
  {socket.metadata.status &&
  socket.metadata.status !== "not_started" && (
  <span className={`badge ${statusClass}`}>
@@ -561,6 +661,14 @@ export const SocketCard = forwardRef<HTMLDivElement, SocketCardProps>(
  📋 Copy Card Metadata
  </button>
  </div>
+ )}
+
+ {comparisonOpen && (
+  <CandidateComparisonModal
+   socket={socket}
+   initialWorkId={activeWork?.id}
+   onClose={() => setComparisonOpen(false)}
+  />
  )}
  </div>
  );

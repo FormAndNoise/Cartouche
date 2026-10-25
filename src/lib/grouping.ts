@@ -21,17 +21,176 @@ export interface CounterpartMatrixRow {
  rankIndex: number;
  rankLabel: string;
  cards: (Socket | null)[];
+ lockedCount?: number;
+ winnerCount?: number;
+ isRowComplete?: boolean;
 }
-
 export interface CounterpartMatrix {
  isAvailable: boolean;
  columnHeaders: string[];
  subgroupCount: number;
  rowsPerColumn: number;
  rows: CounterpartMatrixRow[];
+ columnMetrics?: {
+  total: number;
+  locked: number;
+  winners: number;
+  lockedPct: number;
+  winnerPct: number;
+ }[];
  activeConfig?: MatrixConfig;
 }
-
+export const MAJOR_ARCANA_NAMES = [
+ "The Fool",
+ "The Magician",
+ "The High Priestess",
+ "The Empress",
+ "The Emperor",
+ "The Hierophant",
+ "The Lovers",
+ "The Chariot",
+ "Strength",
+ "The Hermit",
+ "Wheel of Fortune",
+ "Justice",
+ "The Hanged Man",
+ "Death",
+ "Temperance",
+ "The Devil",
+ "The Tower",
+ "The Star",
+ "The Moon",
+ "The Sun",
+ "Judgement",
+ "The World",
+];
+export interface SeptenaryInfo {
+ septenary: 0 | 1 | 2 | 3;
+ label: string;
+ roman: string;
+ realm: string;
+ theme: string;
+}
+/**
+ * Maps a Major Arcana socket to its 3-Septenary narrative progression arc.
+ */
+export function getMajorSeptenaryInfo(
+ position: number,
+ title?: string,
+): SeptenaryInfo {
+ let idx = position;
+ if (title) {
+  const clean = title.toLowerCase().replace(/^(the\s+)/, "");
+  const matchIdx = MAJOR_ARCANA_NAMES.findIndex(
+   (m) =>
+    m.toLowerCase().replace(/^(the\s+)/, "") === clean ||
+    title.toLowerCase().includes(m.toLowerCase()),
+  );
+  if (matchIdx >= 0) {
+   idx = matchIdx;
+  }
+ }
+ if (idx <= 0) {
+  return {
+   septenary: 0,
+   label: "The Traveler",
+   roman: "0",
+   realm: "Archetypal Origin",
+   theme: "The Unnumbered Journey & Infinite Potential",
+  };
+ }
+ if (idx >= 1 && idx <= 7) {
+  return {
+   septenary: 1,
+   label: "Septenary I",
+   roman: "I",
+   realm: "Physical Realm",
+   theme: "Conscious Mind & Material Mastery",
+  };
+ }
+ if (idx >= 8 && idx <= 14) {
+  return {
+   septenary: 2,
+   label: "Septenary II",
+   roman: "II",
+   realm: "Psychological Realm",
+   theme: "Subconscious Mind, Trial & Transformation",
+  };
+ }
+ return {
+  septenary: 3,
+  label: "Septenary III",
+  roman: "III",
+  realm: "Spiritual Realm",
+  theme: "Superconscious Mind & Cosmic Completion",
+ };
+}
+export interface SuitCompletionInfo {
+ id: string;
+ label: string;
+ element: "Fire" | "Water" | "Air" | "Earth" | "Spirit" | "Universal";
+ elementGlyph: string;
+ elementColor: string;
+ count: number;
+ winnerCount: number;
+ lockedCount: number;
+ lockedPct: number;
+ winnerPct: number;
+ isComplete: boolean;
+ sockets: Socket[];
+}
+export function getSuitElementInfo(suitId: string): {
+ element: "Fire" | "Water" | "Air" | "Earth" | "Spirit" | "Universal";
+ elementGlyph: string;
+ elementColor: string;
+} {
+ const s = suitId.toLowerCase();
+ if (
+  s.includes("wand") ||
+  s.includes("rod") ||
+  s.includes("baton") ||
+  s.includes("fire") ||
+  s.includes("pyro")
+ ) {
+  return { element: "Fire", elementGlyph: "🔥", elementColor: "#e65100" };
+ }
+ if (
+  s.includes("cup") ||
+  s.includes("chalice") ||
+  s.includes("water") ||
+  s.includes("hydro") ||
+  s.includes("heart")
+ ) {
+  return { element: "Water", elementGlyph: "💧", elementColor: "#0288d1" };
+ }
+ if (
+  s.includes("sword") ||
+  s.includes("blade") ||
+  s.includes("air") ||
+  s.includes("spade") ||
+  s.includes("wind")
+ ) {
+  return { element: "Air", elementGlyph: "💨", elementColor: "#fbc02d" };
+ }
+ if (
+  s.includes("pentacle") ||
+  s.includes("coin") ||
+  s.includes("disk") ||
+  s.includes("earth") ||
+  s.includes("diamond") ||
+  s.includes("club")
+ ) {
+  return { element: "Earth", elementGlyph: "🌿", elementColor: "#43a047" };
+ }
+ if (s.includes("major")) {
+  return { element: "Spirit", elementGlyph: "✨", elementColor: "#ab47bc" };
+ }
+ return {
+  element: "Universal",
+  elementGlyph: "✦",
+  elementColor: "var(--accent)",
+ };
+}
 export const KNOWN_SUITS = [
  { name: "wands", label: "Wands / Batons / Rods" },
  { name: "cups", label: "Cups / Chalices" },
@@ -287,9 +446,19 @@ export interface DeckTaxonomy {
  hasMajorMinor: boolean;
  majorCount: number;
  minorCount: number;
- suits: { id: string; label: string; count: number; sockets: Socket[] }[];
+ suits: SuitCompletionInfo[];
  allTags: { tag: string; count: number }[];
  matrix: CounterpartMatrix;
+ majorSeptenaries: {
+  septenary: 0 | 1 | 2 | 3;
+  label: string;
+  roman: string;
+  realm: string;
+  theme: string;
+  sockets: Socket[];
+  lockedCount: number;
+  winnerCount: number;
+ }[];
 }
 
 /**
@@ -321,33 +490,70 @@ export function analyzeDeckTaxonomy(
  }
  }
 
- const suits = Array.from(suitMap.entries()).map(([id, list]) => {
- const known = KNOWN_SUITS.find((k) => k.name === id);
- const label = known
- ? known.label.split("/")[0].trim()
- : id.charAt(0).toUpperCase() + id.slice(1);
- return {
- id,
- label,
- count: list.length,
- sockets: list,
- };
+ const suits: SuitCompletionInfo[] = Array.from(suitMap.entries()).map(([id, list]) => {
+  const known = KNOWN_SUITS.find((k) => k.name === id);
+  const label = known
+   ? known.label.split("/")[0].trim()
+   : id.charAt(0).toUpperCase() + id.slice(1);
+  const elem = getSuitElementInfo(id);
+  const winnerCount = list.filter((s) => s.selected_work_id).length;
+  const lockedCount = list.filter((s) => s.locked).length;
+  return {
+   id,
+   label,
+   element: elem.element,
+   elementGlyph: elem.elementGlyph,
+   elementColor: elem.elementColor,
+   count: list.length,
+   winnerCount,
+   lockedCount,
+   lockedPct: list.length > 0 ? Math.round((lockedCount / list.length) * 100) : 0,
+   winnerPct: list.length > 0 ? Math.round((winnerCount / list.length) * 100) : 0,
+   isComplete: list.length > 0 && lockedCount === list.length,
+   sockets: list,
+  };
  });
-
  const allTags = Array.from(tagCountMap.entries())
- .map(([tag, count]) => ({ tag, count }))
- .sort((a, b) => b.count - a.count);
-
+  .map(([tag, count]) => ({ tag, count }))
+  .sort((a, b) => b.count - a.count);
  const matrix = computeCounterpartMatrix(suits, sorted, customConfig);
-
+ // Group Major Arcana into 3-Septenary narrative progression
+ const majorSockets = sorted.filter((s) => getSocketPrimaryGroup(s) === "major");
+ const sepBuckets: Map<0 | 1 | 2 | 3, Socket[]> = new Map([
+  [0, []],
+  [1, []],
+  [2, []],
+  [3, []],
+ ]);
+ majorSockets.forEach((s, idx) => {
+  const info = getMajorSeptenaryInfo(idx, s.title);
+  sepBuckets.get(info.septenary)!.push(s);
+ });
+ const majorSeptenaries = ([0, 1, 2, 3] as const).map((sep) => {
+  const sList = sepBuckets.get(sep) || [];
+  const info = getMajorSeptenaryInfo(sep === 0 ? 0 : sep === 1 ? 1 : sep === 2 ? 8 : 15);
+  const lockedCount = sList.filter((s) => s.locked).length;
+  const winnerCount = sList.filter((s) => s.selected_work_id).length;
+  return {
+   septenary: sep,
+   label: info.label,
+   roman: info.roman,
+   realm: info.realm,
+   theme: info.theme,
+   sockets: sList,
+   lockedCount,
+   winnerCount,
+  };
+ });
  return {
- allCount: sorted.length,
- hasMajorMinor: majorCount > 0 && minorCount > 0,
- majorCount,
- minorCount,
- suits,
- allTags,
- matrix,
+  allCount: sorted.length,
+  hasMajorMinor: majorCount > 0 && minorCount > 0,
+  majorCount,
+  minorCount,
+  suits,
+  allTags,
+  matrix,
+  majorSeptenaries,
  };
 }
 

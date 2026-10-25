@@ -31,11 +31,26 @@ import { errorMessage } from "../state/helpers";
 import { isTauriAvailable } from "../api/tauriClient";
 import { CartoucheSymbol } from "./CartoucheSymbol";
 import { ThemeToggle } from "./ThemeToggle";
+import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
+import { applyTheme, getStoredTheme } from "../lib/theme";
 import {
   analyzeDeckTaxonomy,
   getSocketPrimaryGroup,
   getSocketSubgroup,
 } from "../lib/grouping";
+
+type AspectRatioPreset = "tarot" | "poker" | "standard" | "square";
+
+const ASPECT_RATIO_PRESETS: {
+  id: AspectRatioPreset;
+  label: string;
+  ratio: string;
+}[] = [
+  { id: "tarot", label: "Tarot (7:12)", ratio: "7 / 12" },
+  { id: "poker", label: "Poker (5:7)", ratio: "5 / 7" },
+  { id: "standard", label: "Standard (2:3)", ratio: "2 / 3" },
+  { id: "square", label: "Square (1:1)", ratio: "1 / 1" },
+];
 
 export function SocketGrid({ project }: { project: Project }) {
   const board = useBoard();
@@ -52,6 +67,10 @@ export function SocketGrid({ project }: { project: Project }) {
   const [workspaceMode, setWorkspaceMode] = useState<"grid" | "scratchpad">(
     "grid",
   );
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [cardAspect, setCardAspect] = useState<AspectRatioPreset>("tarot");
+  const activeRatio =
+    ASPECT_RATIO_PRESETS.find((p) => p.id === cardAspect)?.ratio || "7 / 12";
 
   // Grouping and View Mode State
   const [activeFilter, setActiveFilter] = useState<string>("all");
@@ -277,6 +296,93 @@ export function SocketGrid({ project }: { project: Project }) {
         active?.getAttribute("data-testid")?.replace("socket-card-", "") ??
         null;
 
+      // Single-key global accelerators
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Column density (1-4)
+        if (["1", "2", "3", "4"].includes(e.key) && viewMode !== "matrix") {
+          e.preventDefault();
+          board.setGridColumns(Number(e.key));
+          return;
+        }
+
+        // View modes (G, S, M)
+        if (e.key === "g" || e.key === "G") {
+          e.preventDefault();
+          setViewMode("grid");
+          return;
+        }
+        if (e.key === "s" || e.key === "S") {
+          e.preventDefault();
+          setViewMode("sections");
+          return;
+        }
+        if (e.key === "m" || e.key === "M") {
+          if (taxonomy.matrix.isAvailable) {
+            e.preventDefault();
+            setViewMode("matrix");
+          }
+          return;
+        }
+
+        // Workspace mode toggle (P)
+        if (e.key === "p" || e.key === "P") {
+          e.preventDefault();
+          setWorkspaceMode((m) => (m === "grid" ? "scratchpad" : "grid"));
+          return;
+        }
+
+        // Theme toggle (V)
+        if (e.key === "v" || e.key === "V") {
+          e.preventDefault();
+          const currentTheme = getStoredTheme();
+          const nextTheme = currentTheme === "dark" ? "light" : "dark";
+          applyTheme(nextTheme);
+          board.pushToast(
+            "info",
+            `Switched theme to ${nextTheme === "dark" ? "Void (Dark)" : "Paper (Light)"}`,
+          );
+          return;
+        }
+
+        // Winner toggle on focused card (W)
+        if ((e.key === "w" || e.key === "W") && activeId) {
+          const target = project.sockets.find((s) => s.id === activeId);
+          if (target && !target.locked && target.works.length > 0) {
+            e.preventDefault();
+            if (target.selected_work_id) {
+              board.selectWinner(target.id, null);
+              board.pushToast("info", `Cleared winner on socket #${target.position + 1}`);
+            } else {
+              const lastWork = target.works[target.works.length - 1];
+              board.selectWinner(target.id, lastWork.id);
+              board.pushToast("success", `Selected "${lastWork.title}" as winner on #${target.position + 1}`);
+            }
+            return;
+          }
+        }
+
+        // Lock toggle on focused card (L)
+        if ((e.key === "l" || e.key === "L") && activeId) {
+          const target = project.sockets.find((s) => s.id === activeId);
+          if (target) {
+            e.preventDefault();
+            board.setSocketLock(target.id, !target.locked);
+            board.pushToast(
+              target.locked ? "info" : "success",
+              `${target.locked ? "Unlocked" : "Locked"} socket #${target.position + 1}`,
+            );
+            return;
+          }
+        }
+
+        // Cheatsheet (?)
+        if (e.key === "?" || (e.shiftKey && e.key === "/")) {
+          e.preventDefault();
+          setShortcutsModalOpen(true);
+          return;
+        }
+      }
+
       // Reorder shortcuts
       if (activeId && e.altKey) {
         if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
@@ -312,7 +418,7 @@ export function SocketGrid({ project }: { project: Project }) {
 
     window.addEventListener("keydown", handleWindowKeyDown);
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
-  }, [board.selectedSocketId, closePanel, openSocket, moveLeft, moveRight]);
+  }, [board, project.sockets, viewMode, taxonomy.matrix.isAvailable, closePanel, openSocket, moveLeft, moveRight]);
 
   const selected = project.sockets.find((s) => s.id === board.selectedSocketId);
 
@@ -381,6 +487,30 @@ export function SocketGrid({ project }: { project: Project }) {
                 🔮 Planning Scratchpad
               </button>
 
+              {/* Physical Card Aspect Ratio Preset */}
+              <div
+                className="aspect-ratio-selector"
+                role="group"
+                aria-label="Physical card aspect ratio"
+              >
+                <label htmlFor="card-aspect-select" className="aspect-label">
+                  Ratio:
+                </label>
+                <select
+                  id="card-aspect-select"
+                  className="aspect-select"
+                  value={cardAspect}
+                  onChange={(e) => setCardAspect(e.target.value as AspectRatioPreset)}
+                  title="Card physical aspect ratio preset"
+                >
+                  {ASPECT_RATIO_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Column Density (only visible in regular grid mode) */}
               {viewMode !== "matrix" && (
                 <div
@@ -402,6 +532,17 @@ export function SocketGrid({ project }: { project: Project }) {
                   ))}
                 </div>
               )}
+
+              {/* Keyboard Shortcuts Cheatsheet */}
+              <button
+                type="button"
+                className="shortcuts-help-btn"
+                onClick={() => setShortcutsModalOpen(true)}
+                title="Keyboard Shortcuts Cheatsheet (?)"
+                aria-label="Keyboard Shortcuts Cheatsheet (?)"
+              >
+                ⌨ ?
+              </button>
 
               {/* CSV Import */}
               <button
@@ -601,7 +742,7 @@ export function SocketGrid({ project }: { project: Project }) {
             <div className="grid-scroll">
               {/* 1. SUIT / COMPARATIVE TABLE MATRIX VIEW */}
               {viewMode === "matrix" && taxonomy.matrix.isAvailable ? (
-                <div className="matrix-view-wrapper" onKeyDown={onGridKeyDown}>
+                <div className="matrix-view-wrapper" style={{ ["--card-aspect-ratio" as string]: activeRatio }} onKeyDown={onGridKeyDown}>
                   <div className="matrix-sticky-header-row">
                     <div className="matrix-rank-corner-label">
                       <span>
@@ -618,18 +759,58 @@ export function SocketGrid({ project }: { project: Project }) {
                         ⚙ Setup
                       </button>
                     </div>
-                    {taxonomy.matrix.columnHeaders.map((hdr, i) => (
-                      <div key={i} className="matrix-column-title">
-                        {hdr}
-                      </div>
-                    ))}
+                    {taxonomy.matrix.columnHeaders.map((hdr, i) => {
+                      const metric = taxonomy.matrix.columnMetrics?.[i];
+                      return (
+                        <div key={i} className="matrix-column-title-cell">
+                          <div className="matrix-column-title-text">{hdr}</div>
+                          {metric && (
+                            <div
+                              className="matrix-col-metric-row"
+                              title={`${metric.locked}/${metric.total} locked (${metric.lockedPct}%), ${metric.winners}/${metric.total} winners`}
+                            >
+                              <span className="col-metric-tag">🔒 {metric.locked}/{metric.total}</span>
+                              <span className="col-metric-tag">⭐ {metric.winners}/{metric.total}</span>
+                              <div className="col-metric-bar">
+                                <div
+                                  className="col-metric-fill"
+                                  style={{ width: `${metric.lockedPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   <div className="matrix-rows-container">
                     {taxonomy.matrix.rows.map((row) => (
-                      <div key={row.rankIndex} className="matrix-row-item">
-                        <div className="matrix-row-rank-badge">
+                      <div
+                        key={row.rankIndex}
+                        className={`matrix-row-item ${row.isRowComplete ? "row-complete" : ""}`}
+                      >
+                        <div
+                          className={`matrix-row-rank-badge ${row.isRowComplete ? "badge-row-complete" : ""}`}
+                          title={
+                            row.isRowComplete
+                              ? "All counterpart cards in this rank are locked & finalized"
+                              : undefined
+                          }
+                        >
                           <span>{row.rankLabel}</span>
+                          {row.isRowComplete && (
+                            <span className="row-complete-star" title="All suits locked">
+                              ★
+                            </span>
+                          )}
+                          {row.lockedCount !== undefined &&
+                            row.lockedCount > 0 &&
+                            !row.isRowComplete && (
+                              <span className="row-lock-count" title={`${row.lockedCount} locked`}>
+                                🔒 {row.lockedCount}
+                              </span>
+                            )}
                         </div>
                         <div
                           className="matrix-row-cards-grid"
@@ -673,9 +854,41 @@ export function SocketGrid({ project }: { project: Project }) {
                         </span>
                         <div className="deck-section-line" />
                       </div>
+
+                      {/* 3-Septenary narrative progression tracking */}
+                      {taxonomy.majorSeptenaries && taxonomy.majorSeptenaries.length > 0 && (
+                        <div className="major-septenaries-container">
+                          {taxonomy.majorSeptenaries.map((sep) => (
+                            <div key={sep.septenary} className="septenary-summary-card">
+                              <div className="septenary-badge-row">
+                                <span className="septenary-roman">{sep.roman}</span>
+                                <span className="septenary-realm">{sep.realm}</span>
+                                <span className="septenary-count">({sep.sockets.length} cards)</span>
+                              </div>
+                              <div className="septenary-theme-text">{sep.theme}</div>
+                              <div className="septenary-metrics-row">
+                                <span>🔒 {sep.lockedCount}/{sep.sockets.length} locked</span>
+                                <span>⭐ {sep.winnerCount}/{sep.sockets.length} winners</span>
+                              </div>
+                              <div className="septenary-progress-track">
+                                <div
+                                  className="septenary-progress-bar"
+                                  style={{
+                                    width: `${sep.sockets.length > 0 ? Math.round((sep.lockedCount / sep.sockets.length) * 100) : 0}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       <div
                         className="socket-grid"
-                        style={{ ["--cols" as string]: cols }}
+                        style={{
+                          ["--cols" as string]: cols,
+                          ["--card-aspect-ratio" as string]: activeRatio,
+                        }}
                       >
                         {sorted
                           .filter((s) => getSocketPrimaryGroup(s) === "major")
@@ -699,13 +912,26 @@ export function SocketGrid({ project }: { project: Project }) {
                       <section key={suit.id} className="deck-category-section">
                         <div className="deck-section-divider">
                           <span className="deck-section-title">
-                            ✦ {suit.label} ({suit.count} Deliverables)
+                            ✦ {suit.label}{" "}
+                            <span
+                              className="suit-element-tag"
+                              style={{ color: suit.elementColor }}
+                            >
+                              {suit.elementGlyph} {suit.element}
+                            </span>{" "}
+                            ({suit.count} Deliverables)
+                          </span>
+                          <span className="deck-section-stats">
+                            🔒 {suit.lockedCount}/{suit.count} locked ({suit.lockedPct}%) • ⭐ {suit.winnerCount}/{suit.count} winners
                           </span>
                           <div className="deck-section-line" />
                         </div>
                         <div
                           className="socket-grid"
-                          style={{ ["--cols" as string]: cols }}
+                          style={{
+                            ["--cols" as string]: cols,
+                            ["--card-aspect-ratio" as string]: activeRatio,
+                          }}
                         >
                           {suit.sockets.map((s) => (
                             <SocketCard
@@ -724,7 +950,10 @@ export function SocketGrid({ project }: { project: Project }) {
                   ) : (
                     <div
                       className="socket-grid"
-                      style={{ ["--cols" as string]: cols }}
+                      style={{
+                        ["--cols" as string]: cols,
+                        ["--card-aspect-ratio" as string]: activeRatio,
+                      }}
                     >
                       {displaySockets.map((s) => (
                         <SocketCard
@@ -748,7 +977,10 @@ export function SocketGrid({ project }: { project: Project }) {
                   role="grid"
                   aria-label={`Sockets for ${project.name}`}
                   aria-rowcount={Math.ceil(displaySockets.length / cols)}
-                  style={{ ["--cols" as string]: cols }}
+                  style={{
+                    ["--cols" as string]: cols,
+                    ["--card-aspect-ratio" as string]: activeRatio,
+                  }}
                   onKeyDown={onGridKeyDown}
                 >
                   {displaySockets.map((s) => (
@@ -805,6 +1037,13 @@ export function SocketGrid({ project }: { project: Project }) {
           initialTab={comfyStudio.tab}
           initialTargetSocketId={board.selectedSocketId}
           onClose={() => setComfyStudio((s) => ({ ...s, open: false }))}
+        />
+      )}
+
+      {shortcutsModalOpen && (
+        <KeyboardShortcutsModal
+          isOpen={shortcutsModalOpen}
+          onClose={() => setShortcutsModalOpen(false)}
         />
       )}
     </>

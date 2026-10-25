@@ -16,7 +16,7 @@ import {
  resolveSocketSymbolism,
  synthesizeTenantSymbolism,
 } from "../lib/planningMatrix";
-import { getSocketPrimaryGroup, getSocketSubgroup } from "../lib/grouping";
+import { getSocketPrimaryGroup, getSocketSubgroup, getMajorSeptenaryInfo, getSuitElementInfo } from "../lib/grouping";
 import { PlanningPresetModal } from "./PlanningPresetModal";
 import { useBoard } from "../state/context";
 
@@ -433,6 +433,8 @@ export function PlanningScratchpad({
  const sub =
  getSocketSubgroup(socket) || getSocketPrimaryGroup(socket);
  const isMajor = sub === "major";
+ const septenary = isMajor ? getMajorSeptenaryInfo(socket.position, socket.title) : null;
+ const suitElem = !isMajor ? getSuitElementInfo(sub) : null;
  const rankIdx =
  socket.position % Math.max(1, matrix.ranks.length);
  const rankLabel = isMajor
@@ -458,8 +460,31 @@ export function PlanningScratchpad({
  )}
  </td>
  <td className="group-cell">
- <span className="group-tag">{sub}</span>
+ <span className="group-tag">
+  {suitElem && suitElem.element !== "Universal" && (
+   <span style={{ marginRight: 4 }}>{suitElem.elementGlyph}</span>
+  )}
+  {sub}
+ </span>
  <span className="rank-tag">{rankLabel}</span>
+ {septenary && (
+  <span
+   className="septenary-tag"
+   title={`${septenary.realm}: ${septenary.theme}`}
+   style={{
+    display: "inline-block",
+    fontSize: "0.68rem",
+    padding: "1px 6px",
+    borderRadius: "4px",
+    background: "rgba(171, 71, 188, 0.15)",
+    color: "#ce93d8",
+    border: "1px solid rgba(171, 71, 188, 0.3)",
+    marginLeft: "4px",
+   }}
+  >
+   {septenary.roman} · {septenary.label}
+  </span>
+ )}
  </td>
  <td className="status-cell">
  <span
