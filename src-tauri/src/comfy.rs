@@ -568,13 +568,9 @@ fn parse_http_url(base_url: &str, path_and_query: &str) -> Result<(String, u16, 
         Some(idx) => {
             let h = &host_port[..idx];
             let p = host_port[idx + 1..].parse::<u16>().unwrap_or(8188);
-            let normalized = if h == "127.0.0.1" { "localhost" } else { h };
-            (normalized.to_string(), p)
+            (h.to_string(), p)
         }
-        None => {
-            let normalized = if host_port == "127.0.0.1" { "localhost" } else { host_port };
-            (normalized.to_string(), 8188)
-        }
+        None => (host_port.to_string(), 8188),
     };
 
     let full_path = if path_and_query.starts_with('/') {
@@ -618,17 +614,47 @@ fn http_request_raw(
 ) -> Result<(u16, Vec<u8>), AppError> {
     let (host, port, full_path) = parse_http_url(base_url, path_and_query)?;
     let addr_str = format!("{}:{}", host, port);
-    let addrs: Vec<SocketAddr> = addr_str
+    let mut addrs: Vec<SocketAddr> = addr_str
         .to_socket_addrs()
         .map_err(|e| AppError::Internal(format!("Cannot resolve ComfyUI host {addr_str}: {e}")))?
         .collect();
-    let addr = addrs
-        .first()
-        .ok_or_else(|| AppError::Internal(format!("No address found for {addr_str}")))?;
+
+    // On Windows, "localhost" resolves to IPv6 [::1] first. However, servers like ComfyUI
+    // bind to IPv4 (0.0.0.0 or 127.0.0.1) by default, rejecting [::1] connections.
+    // Ensure 127.0.0.1 is present in the candidate list and prioritize IPv4.
+    if host.eq_ignore_ascii_case("localhost") {
+        let v4_loopback = SocketAddr::from(([127, 0, 0, 1], port));
+        if !addrs.contains(&v4_loopback) {
+            addrs.push(v4_loopback);
+        }
+        addrs.sort_by_key(|a| if a.is_ipv4() { 0 } else { 1 });
+    }
 
     let timeout = Duration::from_millis(timeout_ms);
-    let mut stream = TcpStream::connect_timeout(addr, timeout)
-        .map_err(|e| AppError::Internal(format!("ComfyUI connection failed ({addr_str}): {e}")))?;
+    let mut stream_opt = None;
+    let mut last_err = None;
+
+    // Try all resolved addresses until a connection succeeds
+    for addr in &addrs {
+        match TcpStream::connect_timeout(addr, timeout) {
+            Ok(s) => {
+                stream_opt = Some(s);
+                break;
+            }
+            Err(e) => {
+                last_err = Some(e);
+            }
+        }
+    }
+
+    let mut stream = stream_opt.ok_or_else(|| {
+        AppError::Internal(format!(
+            "ComfyUI connection failed ({addr_str}): {}",
+            last_err
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| "No reachable address".to_string())
+        ))
+    })?;
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
 

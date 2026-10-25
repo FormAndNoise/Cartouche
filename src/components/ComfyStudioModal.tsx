@@ -51,10 +51,7 @@ export function ComfyStudioModal({
 
   // Generator & Config fields
   const [host, setHost] = useState(
-    (savedConfig.host || DEFAULT_COMFY_CONFIG.host).replace(
-      "127.0.0.1",
-      "localhost",
-    ),
+    savedConfig.host || DEFAULT_COMFY_CONFIG.host,
   );
   const [model, setModel] = useState(
     savedConfig.model || DEFAULT_COMFY_CONFIG.model,
