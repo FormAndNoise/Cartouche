@@ -4,143 +4,114 @@
 
 # Cartouche
 
-### *Local workspace to stage, audition, and lock artwork into ordered deliverable grids.*
+### Local workspace to stage, audition, and lock artwork into ordered deliverable grids.
 
-(https://github.com/FormAndNoise)
-[![GitHub Release](https://img.shields.io/github/v/release/FormAndNoise/cartouche?style=flat-square&color=3F6E8C&logo=github)](https://github.com/FormAndNoise/cartouche/releases)
+By **Aarik Wells · [Form & Noise](https://github.com/FormAndNoise)**
+
+[![GitHub Release](https://img.shields.io/github/v/release/FormAndNoise/Cartouche?style=flat-square&color=3F6E8C&logo=github)](https://github.com/FormAndNoise/Cartouche/releases/tag/v0.1.0)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2.x-3F6E8C?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
 [![React 19](https://img.shields.io/badge/React-19.x-6FA0BE?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Rust](https://img.shields.io/badge/Rust-2021%20Edition-0B0B0B?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![SQLite](https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-D45500.svg?style=flat-square)](https://opensource.org/licenses/MIT)
+[![Rust](https://img.shields.io/badge/Rust-2021-0B0B0B?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-D45500.svg?style=flat-square)](LICENSE)
 
 </div>
 
 ---
 
-## 🏛️ Overview
+## What It Does
 
-**Cartouche** is a local-first desktop application engineered for visual artists, art directors, game designers, and printmakers managing multi-deliverable artwork series. 
+Cartouche is a local-first desktop application for artists, game designers, and printmakers managing fixed-count deliverable series—such as a 78-card tarot deck, a 120-card game expansion, an icon set, or a storyboard sequence.
 
-Whether you are creating a 78-card tarot deck, a 200-card trading card game, a suite of UI icons, or shot-by-shot storyboards, Cartouche replaces file-folder chaos with a tactile, visual grid workspace. You define your target deliverable grid, audition multiple artwork variations per slot, attach deck metadata, and lock winning illustrations into place.
+Instead of tracking variations across nested folders and spreadsheets, you define a fixed socket grid, attach multiple artwork candidates to each slot, attach CSV metadata, audition candidates side-by-side, and lock winning artwork in place while keeping non-winning options archived inside the slot.
 
 <div align="center">
-  <img src="brand/cartouche_lockup_dark.png" alt="Cartouche Lockup Banner" width="80%" />
+  <img src="brand/cartouche_lockup_dark.png" alt="Cartouche Lockup" width="80%" />
 </div>
 
+## What Works Today
 
-## ⚡ Quick Start & Download
+- **Published `v0.1.0` installers**: Pre-built binaries for Windows, macOS (Apple Silicon), and Linux are live on [GitHub Releases](https://github.com/FormAndNoise/Cartouche/releases/tag/v0.1.0).
+- **Fixed-socket workspace**: Create projects with custom slot counts, filter by completion status (`not_started`, `in_progress`, `needs_review`, `done`), medium, or tags, and organize cross-dimensional groups in the planning scratchpad and counterpart matrix.
+- **Non-destructive auditioning and locking**: Attach multiple candidate images per socket, select a winner, lock the socket against accidental changes, and unlock with confirmation.
+- **Portable offline project folders**: Each project lives in a self-contained `.tarot/` folder containing an embedded WAL-mode SQLite database (`project.sqlite`), SHA-256 content-addressed assets, and cached WebP previews. Export and import `.crtch` bundles with automated asset repair scans.
+- **Batch CSV import**: Map titles, notes, classifications, and metadata directly to grid sockets.
+- **Local ComfyUI bridge**: Queue single-card or batch renders against a local ComfyUI instance (`http://localhost:8188`), pull recent ComfyUI history into slots, embed the ComfyUI canvas, and store generation parameters (`metadata_json`) per image.
 
-### 📥 Download Pre-Built Releases (For Users)
+## How It Was Tested
 
-Ready-to-use desktop binaries for **Windows**, **macOS**, and **Linux** are published on GitHub Releases. No database setup or development tools required.
-
-1. Go to the [**Cartouche GitHub Releases**](https://github.com/FormAndNoise/cartouche/releases) page.
-2. Select the latest release and download the installer package for your operating system:
-   - **Windows**: `Cartouche_x64_en-US.msi` (Installer) or `Cartouche_x64.exe` (Executable).
-   - **macOS**: `Cartouche_x64.dmg` / `Cartouche_aarch64.dmg` (Apple Silicon & Intel Mac disk image).
-   - **Linux**: `Cartouche_amd64.AppImage` (Universal AppImage) or `cartouche_amd64.deb` (Debian/Ubuntu package).
-3. Run the installer and launch **Cartouche**.
+- **Frontend test suite**: 66 automated tests across 7 files (`pnpm test` via Vitest + React Testing Library) covering project API contracts, socket auditioning, keyboard shortcuts, winner locking, CSV import, planning matrices, and ComfyUI integration.
+- **Rust backend test suite**: 54 Rust test cases (`cargo test` in `src-tauri/`) covering SQLite migrations, socket/work services, asset ingestion, and bundle export/repair.
+- **Release CI**: Cross-platform builds verified through GitHub Actions ([Release workflow](https://github.com/FormAndNoise/Cartouche/actions)) producing Windows, macOS, and Linux packages for `v0.1.0`.
+- **Manual workflow runs**: Tested locally on Windows with live SQLite project folders and local ComfyUI generation queues.
 
 ---
 
-### 🛠️ Build From Source (For Developers)
+## Quick Start & Download
 
-Follow these steps to inspect the Tauri IPC bridge, run the UI test sandbox, or compile Cartouche binaries locally.
+### Download Pre-Built Releases
+
+Pre-built desktop packages for `v0.1.0` are published on [GitHub Releases](https://github.com/FormAndNoise/Cartouche/releases/tag/v0.1.0). No database setup or toolchain is required.
+
+- **Windows (x64)**: `Cartouche_0.1.0_x64_en-US.msi` or `Cartouche_0.1.0_x64-setup.exe`
+- **macOS (Apple Silicon)**: `Cartouche_0.1.0_aarch64.dmg` (Intel Macs require building from source)
+- **Linux (x64)**: `Cartouche_0.1.0_amd64.AppImage`, `Cartouche_0.1.0_amd64.deb`, or `Cartouche-0.1.0-1.x86_64.rpm`
+
+### Build From Source
 
 #### Prerequisites
 
-| Tool | Minimum Version | Installation Link |
+| Tool | Minimum Version | Notes |
 |---|---|---|
-| **Node.js** | `>= 20.x` | [nodejs.org](https://nodejs.org) |
-| **pnpm** (or npm) | `>= 9.x` | [pnpm.io](https://pnpm.io) |
-| **Rust** | Stable (`1.77+`) | [rustup.rs](https://rustup.rs) |
-| **Tauri CLI 2.x** | `^2` | `cargo install tauri-cli --version "^2" --locked` |
-| **Native Toolchain** | MSVC 2019+ (Win) / Xcode CLI (macOS) / `build-essential` + `libwebkit2gtk-4.1-dev` (Linux) | System-specific C/C++ compiler |
+| Node.js | `>= 20.x` | [nodejs.org](https://nodejs.org) |
+| pnpm | `>= 9.x` | [pnpm.io](https://pnpm.io) |
+| Rust | Stable `1.77+` | [rustup.rs](https://rustup.rs) |
+| Tauri CLI | `^2` | `cargo install tauri-cli --version "^2" --locked` |
+| Native Toolchain | OS-specific | MSVC 2019+ (Windows), Xcode CLI (macOS), or `build-essential` + `libwebkit2gtk-4.1-dev` (Linux) |
 
-#### Developer Workflow Commands
+#### Developer Commands
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/FormAndNoise/cartouche.git
-cd cartouche
+git clone https://github.com/FormAndNoise/Cartouche.git
+cd Cartouche
 
-# 2. Install frontend dependencies & pre-fetch Rust crates
+# 2. Install frontend dependencies and fetch Rust crates
 pnpm install
 cd src-tauri && cargo fetch && cd ..
 
-# 3. Launch Development Environment
-# Desktop Shell with Tauri 2 + React 19 / Vite Hot-Reloading:
-pnpm dev:tauri
+# 3. Launch development environment
+pnpm dev:tauri   # Desktop shell with Tauri 2 + Vite hot reload
+pnpm dev         # Browser-only sandbox using in-memory MockBackendClient
 
-# Browser Sandbox (Runs in browser using in-memory MockBackendClient):
-pnpm dev
+# 4. Run automated test suites
+pnpm test                              # Frontend Vitest suite (66 tests)
+cd src-tauri && cargo test && cd ..    # Rust backend suite (54 tests)
+make check                             # Full check (install, lint, test, build)
 
-# 4. Automated Test Suites
-# Frontend Vitest + React Testing Library suite:
-pnpm test:frontend
-
-# Backend Rust unit & integration test suite:
-cd src-tauri && cargo test && cd ..
-
-# Full check (install + lint + test + build):
-make check
-
-# 5. Compile Release Binaries & Installers
+# 5. Build native release bundles
 npx @tauri-apps/cli build
-# or: pnpm build
 ```
 
-The compiled native executable and OS installer packages will be placed in `src-tauri/target/release/bundle/`.
+Compiled executables and installers write to `src-tauri/target/release/bundle/`.
 
 ---
 
-## 🎯 Problems Solved
+## Use Cases
 
-Visual producers managing fixed-count asset series face systemic friction when using general-purpose tools like standard OS file explorers, cloud drives, or generic kanban boards:
-
-1. **Artwork Revision Chaos**: Files scattered across folders named `sun_card_v2_final_color_edit2.png`. Cartouche groups all candidates into a single target socket, eliminating duplicate filename confusion.
-2. **Completion Blind Spots**: Visualizing progress across 78 tarot cards or 120 TCG cards in traditional file views is painful. Cartouche provides immediate grid completion metrics, filtering by status (`not_started`, `in_progress`, `needs_review`, `done`), medium, and custom tags.
-3. **Destructive Auditioning**: Selecting a final illustration often means discarding or burying alternative sketches and colorways. Cartouche allows side-by-side variation auditioning, locking a winning candidate while preserving non-selected options in the socket detail panel.
-4. **Cloud Lock-in & Privacy Risks**: Sensitive unreleased IP locked in proprietary SaaS web applications. Cartouche operates 100% offline, keeping your project contained in open, portable `.tarot` folders with embedded SQLite databases.
-5. **Metadata Disconnect**: Spreadsheet rows detached from artwork files. Cartouche ingests CSV metadata (titles, notes, classifications) and binds them directly to target image sockets.
+- **Tarot & Oracle Decks**: Track 78-card or custom-count decks across Major/Minor arcana, suits, and elements.
+- **Trading Card & Board Games**: Stage creature art, frames, expansion cards, encounter tiles, and rulebook figures in fixed grids.
+- **Icon Sets & UI Flows**: Audition visual variants and component states into locked slots.
+- **Storyboards & Printmaking Series**: Sequence shot panels, limited-edition print runs, or photographic portfolios offline.
 
 ---
 
-## 🎨 Real-World Use Cases (Beyond Tarot)
+## ComfyUI Studio & Bidirectional Bridge
 
-While named after the ancient Egyptian protective frame and tailored for tarot production, **Cartouche is a universal deliverable grid system**:
+Cartouche connects to a local ComfyUI server (`http://localhost:8188`) to generate card illustrations, audition variations, and pull renders directly into sockets without manual file copying.
 
-- **🎴 Trading Card Games (TCGs) & Collectible Card Games (CCGs)**: Stage creature art, spell cards, item frames, rarity tiers, and expansion booster sets in fixed grid sizes (e.g., 64-card or 120-card releases).
-- **🎲 Board Games & Tabletop Systems**: Organize action cards, quest tiles, encounter decks, character sheets, and rulebook figure assets.
-- **🎨 UI/UX Design & Icon Sets**: Audition system icons, component visual variants, state audits (default, hover, active, disabled), and mobile screen flows into locked grid slots.
-- **🎬 Storyboarding & Animation Keyframe Sequences**: Layout animatic panels, script beat cards, shot-by-shot sequence planning, and scene transitions.
-- **🖼️ Printmaking & Fine Art Portfolios**: Manage limited-edition print series, etching runs, photography portfolios, and gallery cataloging.
-- **📚 Educational Flashcards & Visual Reference Guides**: Build anatomy reference decks, language learning flashcards, field guides, and museum catalog grids.
-
----
-
-## ✨ Key Features
-
-- 🗃️ **Fixed-Socket Grid Canvas**: Establish immutable deliverable slots (e.g., 78 tarot cards, 64-card expansion sets) upon project creation. Filter by completion percentage, status, medium, and custom tags.
-- 🎭 **Variation Auditioning**: Attach multiple artwork candidates, sketches, and color variants per socket. Compare candidate works side-by-side in the inspection panel.
-- 🔒 **Locking Policy**: Select a winning artwork variation to lock the socket. Non-winning variations remain safely archived and retrievable.
-- 📋 **Batch CSV Import**: Ingest deck lists, card titles, arcana classifications, and descriptive metadata in a single pass with background job tracking.
-- 🔮 **Planning Scratchpad & Counterpart Matrix**: Organize cross-dimensional categories (Major/Minor arcana, Suits, Elements, Factions) in synchronized grid matrices.
-- ⚡ **Local-First & Portable**: Projects are self-contained `.tarot/` folders containing an embedded WAL-mode SQLite database (`project.sqlite`), content-addressed assets (`assets/<sha256>.<ext>`), and optimized WebP cached previews.
-- 📦 **One-Click Bundling & Repair**: Export and import `.crtch` compressed deck bundles for backup and cross-machine portability, complete with automated asset repair scans.
-- 🔒 **100% Offline & Private**: Zero cloud dependencies, zero telemetry, full offline functionality.
-
----
-
----
-
-## ⚡ ComfyUI Studio & Bidirectional Bridge
-
-Cartouche integrates directly with local **ComfyUI** instances (`http://localhost:8188`) to generate card illustrations, audition prompt variations, and pull finished renders into ordered sockets without manual file handling.
-
-```
+```text
 +-------------------------+               +-------------------------+
 |     Cartouche Deck      | --- Queue --> |     ComfyUI Server      |
 |  * Socket Card Notes    |               |  * SD1.5 / SDXL / Flux  |
@@ -149,102 +120,75 @@ Cartouche integrates directly with local **ComfyUI** instances (`http://localhos
 +-------------------------+               +-------------------------+
 ```
 
-### 1. Requirements & Setup
+### Optional ComfyUI Custom Nodes
 
-1. **Start ComfyUI**: Launch your local ComfyUI server. By default, Cartouche connects to `http://localhost:8188`.
-2. **Custom Nodes (Optional)**: Install the Cartouche custom node pack for workflow integration:
-   ```bash
-   # Copy the extension to your ComfyUI custom_nodes folder:
-   cp -r comfyui-cartouche path/to/ComfyUI/custom_nodes/
-   ```
-   Provides:
-   - `CartoucheReadSocketPrompt`: Pulls the active socket description/notes into your ComfyUI graph.
-   - `CartoucheSendToSocket`: Automatically pipes generated image tensors directly back to a Cartouche socket.
+Copy the companion node pack into your ComfyUI `custom_nodes` directory to wire Cartouche directly into node graphs:
 
-### 2. Single-Card Generation (Inside Detail Panel)
-
-1. Click any unlocked card slot in the grid to open the right-hand **Socket Detail Panel**.
-2. Write or review the prompt in the **Notes** field (for example: *"A prima ballerina poised on a cliff edge at dawn, tarot illustration, ornate gold frame"*).
-3. Scroll to the **⚡ ComfyUI Card Generator** section:
-   - **Model**: Select an installed checkpoint (SDXL, SD1.5, or Flux).
-   - **Steps & Sampler**: Select KSampler algorithm, scheduler, and generation steps (for example, 12-20 steps).
-   - **Aspect Ratio**: Choose Tarot Standard (`768x1344`), Square (`1024x1024`), or Landscape.
-   - **Auto-select as Winner**: Check to immediately audition the new render as the active card artwork.
-4. Click **⚡ Generate Card in ComfyUI**. Cartouche queues the job, polls ComfyUI progress, ingests the resulting image into `assets/`, generates a WebP preview, and displays it in the card slot.
-
-### 3. ComfyUI Studio Modal (Canvas, Batch Generation & History Import)
-
-Click the **⚡ ComfyUI Studio** button in the top navigation bar to open the 4-tab studio workspace:
-
-- **⚡ Generate Cards (Batch Deck Generation)**:
-  - Generate artwork for all unlocked sockets, empty sockets, or current suit/tag filters in a single automated queue.
-  - Generates 1, 2, 4, or 8 variations per card slot with consecutive seed stepping.
-- **📥 Send from ComfyUI (History Ingestion)**:
-  - Scans recent ComfyUI execution history and displays image thumbnails alongside positive prompts, model names, and seeds.
-  - Select any target card slot from the dropdown.
-  - Enable **Sync ComfyUI prompt into card description (`notes`)** to auto-populate card notes with the generation prompt.
-  - Click **Send to Card ->** to import the image and prompt into the chosen slot.
-- **🎨 Workflow Canvas (Embedded Interactive Workspace)**:
-  - Mirrors your live ComfyUI environment (`http://localhost:8188`) directly inside an embedded, responsive canvas in Cartouche.
-  - Build, modify, or audition node graphs without leaving the desktop app.
-  - Includes **↗ Open in Browser** for external multi-monitor workflows and a canvas reload control.
-  - Click **⭐ Use Active Workflow as Deck Default** to immediately lock the canvas node structure as your deck's default generator. Cartouche automatically routes card prompts into the canvas `CLIPTextEncode` node and streams output images directly to card slots.
-- **⚙ Style & Workflow**:
-  - Choose your **Workflow Engine**: Built-in Cartouche SD/SDXL pipeline or Active ComfyUI Canvas Workflow.
-  - Optional **Custom Workflow JSON Override**: Paste exported API-format workflow JSON directly into project settings.
-  - Configure universal positive style anchors (such as *"linocut, gold leaf, muted gouache palette"*) and negative prompt templates applied across your entire deck.
-  - Set deterministic seed policies (Deck Stride, Fixed, or Random).
-
-### 4. Forensic Metadata & Settings Recall
-
-- Every image generated or imported from ComfyUI preserves full generation metadata in `metadata_json` (Model, Sampler, Scheduler, Seed, Steps, CFG Scale).
-- Inside the socket detail panel, click **Load Settings into Generator** on any past work to instantly restore all exact generation parameters.
-
-## 🏗️ Architecture & Data Flow
-
-Cartouche relies on a clean separation between the frontend interface and native system services via a unified `BackendClient` contract:
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│ React 19 Frontend (Vite) │
-│ Space Grotesk (Display) • Inter (UI) • IBM Plex Mono (Code) │
-└───────────────────────────────────┬────────────────────────────────────┘
- │ BackendClient Interface Contract
- ┌───────────────────────┴───────────────────────┐
- ▼ ▼
-┌───────────────────────────┐ ┌────────────────────────┐
-│ TauriBackendClient │ (Production) │ MockBackendClient │ (Tests / Dev)
-│ tauri::invoke() IPC │ │ In-Memory Fast State │
-└─────────────┬─────────────┘ └────────────────────────┘
- ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│ Rust Native Core (Tauri 2) │
-│ Project Service • Socket Service • Work Service • Asset Ingester │
-└───────────────────────────────────┬────────────────────────────────────┘
- │
- ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│ Portable .tarot Project Store │
-│ ├── project.sqlite (6 Tables, WAL mode, Foreign Keys) │
-│ ├── assets/ (<sha256>.<ext> Content-Addressed Store) │
-│ ├── previews/ (<work-id>.webp Cached Previews) │
-│ └── manifest.json │
-└────────────────────────────────────────────────────────────────────────┘
+```bash
+cp -r comfyui-cartouche path/to/ComfyUI/custom_nodes/
 ```
 
-### Data Model & SQLite Schema
+- `CartoucheReadSocketPrompt`: Pulls the active socket description/notes into a ComfyUI graph.
+- `CartoucheSendToSocket`: Sends generated image tensors directly back to a Cartouche socket.
 
-Projects persist data across 6 SQLite tables:
-- **`projects`**: Stores project configuration, name, fixed socket count, and grid column layout (1–4).
-- **`sockets`**: Manages socket slots, positions, titles, notes, custom metadata JSON, lock status, and locked work selection.
-- **`works`**: Stores attached candidate artwork, content hashes (`sha256`), file names, media kinds, and timestamps.
-- **`previews`**: Manages WebP preview thumbnail caching state.
-- **`extracted_text`**: Stores text extracted from attached documents.
-- **`import_jobs`**: Tracks asynchronous background job status, progress, warnings, and results.
+### Studio Capabilities
 
+- **Single-Card Generation**: Open any unlocked socket in the Detail Panel, enter or edit the prompt in **Notes**, select checkpoint/sampler/aspect ratio, and queue directly to ComfyUI.
+- **Batch Deck Generation**: Queue all unlocked sockets, empty sockets, or filtered subsets with 1, 2, 4, or 8 variations per slot and deterministic seed stepping.
+- **History Import**: Scan recent ComfyUI renders with prompt, model, and seed metadata, and import chosen renders into any target slot.
+- **Embedded Workflow Canvas**: Mirror `http://localhost:8188` inside Cartouche and lock the active canvas workflow as the deck's default generator, or paste an API-format workflow JSON override.
+- **Parameter Recall**: Every generated or imported image stores its generation parameters in `metadata_json` so exact settings can be reloaded into the generator later.
 
 ---
 
-## 📄 License
+## Architecture & Data Flow
 
-MIT © [Form & Noise](https://github.com/FormAndNoise).
+Cartouche separates the React UI from native OS and SQLite services behind a unified `BackendClient` interface:
+
+```text
++---------------------------------------------------------------+
+| React 19 Frontend (Vite)                                      |
+| Space Grotesk (Display) • Inter (UI) • IBM Plex Mono (Code)   |
++-------------------------------+-------------------------------+
+                                | BackendClient Interface
+                +---------------+---------------+
+                v                               v
++-------------------------------+ +-----------------------------+
+| TauriBackendClient (Prod)     | | MockBackendClient (Tests)   |
+| tauri::invoke() IPC           | | In-Memory Fast State        |
++---------------+---------------+ +-----------------------------+
+                v
++---------------------------------------------------------------+
+| Rust Native Core (Tauri 2)                                    |
+| Project Service • Socket Service • Work Service • Ingester    |
++---------------+-----------------------------------------------+
+                v
++---------------------------------------------------------------+
+| Portable .tarot Project Store                                 |
+| ├── project.sqlite (6 Tables, WAL mode, Foreign Keys)         |
+| ├── assets/ (<sha256>.<ext> Content-Addressed Store)          |
+| ├── previews/ (<work-id>.webp Cached Previews)                |
+| └── manifest.json                                             |
++---------------------------------------------------------------+
+```
+
+### SQLite Schema (6 Tables)
+
+- `projects`: Project configuration, name, fixed socket count, and grid column layout (1–4).
+- `sockets`: Slot positions, titles, notes, custom metadata JSON, lock status, and selected winner ID.
+- `works`: Attached artwork candidates, SHA-256 hashes, filenames, media kinds, and timestamps.
+- `previews`: WebP thumbnail cache records.
+- `extracted_text`: Text extracted from attached reference documents.
+- `import_jobs`: Background batch-import status, progress, and warnings.
+
+---
+
+## Role & Development Method
+
+**Aarik Wells · [Form & Noise](https://github.com/FormAndNoise)**
+
+I directed the product design, technical constraints, workflows, and verification for this project. AI systems generated the source code; I do not hand-write the implementation. I test each build against real workflows, log failures, and direct remediation—often using independent cross-model reviews as an extra check, not a guarantee.
+
+## License
+
+[MIT License](LICENSE) — Copyright (c) 2026 Aarik Wells (Form & Noise).
