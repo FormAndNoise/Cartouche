@@ -27,7 +27,7 @@ Cartouche is a local-first desktop application for artists, game designers, and 
 Instead of tracking variations across nested folders and spreadsheets, you define a fixed socket grid, attach multiple artwork candidates to each slot, attach CSV metadata, audition candidates side-by-side, and lock winning artwork in place while keeping non-winning options archived inside the slot.
 
 <div align="center">
-  <img src="brand/cartouche_lockup_dark.png" alt="Cartouche Lockup" width="80%" />
+  <img src="brand/cartouche_workspace.png" alt="Cartouche desktop workspace with fixed socket grid, lock states, and ComfyUI generator panel" width="95%" />
 </div>
 
 ## What Works Today
