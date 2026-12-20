@@ -28,6 +28,10 @@ Instead of tracking variations across nested folders and spreadsheets, you defin
 
 <div align="center">
   <img src="brand/cartouche_workspace.png" alt="Cartouche desktop workspace with fixed socket grid, lock states, and ComfyUI generator panel" width="95%" />
+  <br /><br />
+  <img src="brand/cartouche_workflow_demo.gif" alt="Animated walkthrough of importing two artwork candidates, opening the side-by-side comparison lightbox, selecting a winner, and locking the socket" width="95%" />
+  <br />
+  <em>Workflow walkthrough: open socket → attach two candidates → compare side-by-side → select winner → lock socket.</em>
 </div>
 
 ## What Works Today
@@ -39,12 +43,17 @@ Instead of tracking variations across nested folders and spreadsheets, you defin
 - **Batch CSV import**: Map titles, notes, classifications, and metadata directly to grid sockets.
 - **Local ComfyUI bridge**: Queue single-card or batch renders against a local ComfyUI instance (`http://localhost:8188`), pull recent ComfyUI history into slots, embed the ComfyUI canvas, and store generation parameters (`metadata_json`) per image.
 
-## How It Was Tested
+## How It Was Tested & Known Platform Limitations
 
 - **Frontend test suite**: 66 automated tests across 7 files (`pnpm test` via Vitest + React Testing Library) covering project API contracts, socket auditioning, keyboard shortcuts, winner locking, CSV import, planning matrices, and ComfyUI integration.
 - **Rust backend test suite**: 54 Rust test cases (`cargo test` in `src-tauri/`) covering SQLite migrations, socket/work services, asset ingestion, and bundle export/repair.
-- **Release CI**: Cross-platform builds verified through GitHub Actions ([Release workflow](https://github.com/FormAndNoise/Cartouche/actions)) producing Windows, macOS, and Linux packages for `v0.1.0`.
-- **Manual workflow runs**: Tested locally on Windows with live SQLite project folders and local ComfyUI generation queues.
+- **Platform build vs. hands-on testing matrix (`v0.1.0`)**:
+
+| Platform | Automated CI Build ([Release workflow](https://github.com/FormAndNoise/Cartouche/actions)) | Hands-On Hardware Testing | Notes |
+| :--- | :---: | :---: | :--- |
+| **Windows (x64)** | Passed (`.msi`, `.exe`) | Manually verified | Tested on Windows 11 with local `.tarot` SQLite folders and live ComfyUI (`localhost:8188`). |
+| **macOS (Apple Silicon `aarch64`)** | Passed (`.dmg`, `.app.tar.gz`) | Not yet tested on physical Mac | Unsigned CI build; Intel macOS requires building from source. |
+| **Linux (x64)** | Passed (`.AppImage`, `.deb`, `.rpm`) | Not yet tested on physical Linux | Built on `ubuntu-latest` in GitHub Actions. |
 
 ---
 
